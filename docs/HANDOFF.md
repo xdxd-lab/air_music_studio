@@ -2,7 +2,39 @@
 
 這份交接保存《分析空中撥弦網站版》分享副本中可讀到的更名、Pages 部署及 v0.3 設計決策，並對照 2026-11-27 查到的 GitHub 程式與部署。v0.1、v0.2 的原始開發經過以庫內的版本快照、[版本紀錄](../CHANGELOG.md)和[相機測試筆記](TESTING.md)為依據。
 
-## 目前交接
+## 2026-12-13 最新交接與版本核對（以本節為準）
+
+本次依使用者指示，先核對其他 AI／開發者已合併的成果，再補充交接資訊，不覆蓋任何較新的程式。檢查時 `main` 的程式基準為 **v0.4.5**（[d023a653](https://github.com/xdxd-lab/air_music_studio/commit/d023a6537ec7aa73af928a7041af7a20f1f7256c)，2026-11-27 UTC）。[Pages 部署紀錄](https://github.com/xdxd-lab/air_music_studio/actions/runs/46032508194)為 completed / success；本次沒有直接讀取正式站的 HTTP 回應。根目錄 index.html 與 v0.4.5 快照的 Git blob SHA 均為 `299b58b2f3df2c3d02b8f099d42aaf12971b56ef`，讀取內容亦相同。後續若 main 有更新，必須重新確認，不把本文件的 SHA 當永久固定基準。
+
+### 原始使用者需求與目前狀態
+
+- 名稱為 **Air-Music Studio**；外部 Air String 作品保留原名並致謝，見 [REFERENCES.md](../REFERENCES.md)。
+- 一般 RGB 相機，雙手各 21 點；鏡像預設關閉、關節編號預設開啟。兩個全域按鈕（不限制左右手／不限制手指）均預設開啟，兩者獨立。例：右手中指規則可擴展為雙手中指、右手五指或雙手十指。未來適用的手勢功能應沿用共用規則；具有特殊物理／樂器意義的整手手勢或固定孔位另行說明，不假定所有功能都已套用。
+- 保留同手多指獨立觸發，不能用全域同弦冷卻阻止不同手指發聲。v0.4 起 55 ms 同指同弦限制改為選用、預設關閉，撥弦音效預設開啟。
+- C、D、E、F、G、A、Am、Dm、Em、G7、C7、D7、Bm 及 Open（標準調弦）仍在最新版 CHORDS；六條弦皆可發聲。預設 C。螢幕按鈕與空中選和弦同步，直式底部／橫式左方；選定後保持，140 ms 停留及 180 ms 間隔為原型值，待實測。
+- 上述原始需求由本次對話、當前 HTML 與現有 README／架構文件對照；本次未發現需要以 v0.3 覆寫新版的理由。
+
+### 其他開發者已合併成果（保留）
+
+| 版本 | 變更 | 提交 |
+| --- | --- | --- |
+| v0.4 | 張掌止弦、搖韻、可選冷卻、氣聲曲笛 | [ee35927](https://github.com/xdxd-lab/air_music_studio/commit/ee359273ac109fda3ab56baac3eea8027b86ad66) |
+| v0.4.1 | 新影格才推論與繪製、背景暫停、氣聲分析最佳化 | [3ff5c98](https://github.com/xdxd-lab/air_music_studio/commit/3ff5c985307e4bfd82afe9e4dff72b9d19cb5cd3) |
+| v0.4.2 | 六孔多點觸控、曲笛與弦音切換 | [cd1d3e3](https://github.com/xdxd-lab/air_music_studio/commit/cd1d3e3f6e63b2326180dd67b779739f285a4dd3) |
+| v0.4.3 | 張掌連續 500 ms 才止弦、頻譜和可調超吹門檻 | [f22ffa4](https://github.com/xdxd-lab/air_music_studio/commit/f22ffa4f8ae2bed5d7a16f53c2decdd1e16634a2)、[c8eac58](https://github.com/xdxd-lab/air_music_studio/commit/c8eac589a41de576bbbc0005c7ffb5f15daba377) |
+| v0.4.4 | 實測色帶基準、前後鏡頭預選及長按防護 | [2f3ccdc](https://github.com/xdxd-lab/air_music_studio/commit/2f3ccdc3562b0fa89be1d3306f7ccc0abc3e77c3) |
+| v0.4.5 | 預設螢幕按孔、相對實笛孔距、1/2–1/10 超吹門檻（預設 1/8）、曲笛／梆笛合成音色 | [d023a65](https://github.com/xdxd-lab/air_music_studio/commit/d023a6537ec7aa73af928a7041af7a20f1f7256c) |
+
+曲笛麥克風須使用者手動啟用，氣聲控制音量與音區，指法決定基音；音色為合成近似，不是實錄或完整聲學模型。詳細設定與限制見 [FLUTE.md](FLUTE.md)。原型的歷史交接與原始設計保留於下方，歷史版本的預設與當前版本不同時，以當前程式和本節為準。
+
+### 接手與驗收
+
+- 先讀取最新分支、差異及未合併 PR；不要用歷史快照重建入口或覆蓋他人新功能。若需改程式，以最新 main 為父提交，保留快照、測試、參考文獻及歷史紀錄；遇到分支進一步更新，先重新比對再提交，不 force push。
+- 目前已有 `tests/check_camera_presets.mjs`、`tests/check_dizi_timbre.mjs`、`tests/check_flute_register.mjs`、`tests/check_palm_mute.py`、`tests/check_touch_and_cooldown.mjs`。本次只核對檔案存在、版本與部署紀錄，未重新執行測試，也未進行實體相機、麥克風或演奏驗證。下次程式變更前後請執行相關回歸測試並記錄結果。
+- 優先進行 [TESTING.md](TESTING.md) 與 [FLUTE.md](FLUTE.md) 實機驗收；測量延遲、誤觸、漏觸、手機吹氣頻譜及多點觸控。Drums、Keys、Synth、MIDI、動態弦等仍為後續構想，不宣稱完成。
+- 本次提交只更新交接文件，沒有新增樂器、修改正式 HTML、改版號或重寫其他開發者成果。
+
+## 歷史交接：v0.4.2 至張掌止弦草稿（已合併，非現行基準）
 
 - 正式基準為 [v0.4.2](https://github.com/xdxd-lab/air_music_studio/releases/tag/v0.4.2)，提交 `cd1d3e3`。正式站仍由 GitHub 的 `main` 部署。本次工作以草稿 PR 交接，從分支的 [index.html](../index.html) 繼續。
 - 此次準備好的修改只有張掌止弦。手掌須在弦區連續維持 500 ms 才止弦，候選期間仍允許正常撥弦。原有的約 100 ms 放開緩衝仍保留。掉失追蹤或手掌移出弦區會讓下一段停留重新計算。
@@ -19,9 +51,9 @@
 | --- | --- | --- |
 | v0.1 | [HTML 快照](../versions/Air-Music_Studio_v0.1.html) | 雙手骨架、六弦越線與撥弦合成。 |
 | v0.2 | [HTML 快照](../versions/Air-Music_Studio_v0.2.html)、[提交 f5ea7e0](https://github.com/xdxd-lab/air_music_studio/commit/f5ea7e001011b16fc66b5222d003058788d139b1)、[Pages 成功紀錄](https://github.com/xdxd-lab/air_music_studio/actions/runs/45371013539) | 相機單獨測試、相機與模型錯誤分階段回報、Air-Music Studio 更名及先行作品致謝。 |
-| v0.3 | [HTML 快照](../versions/Air-Music_Studio_v0.3.html)、[提交 c68820b](https://github.com/xdxd-lab/air_music_studio/commit/c68820bd7074f7051b94de460f918e21c818dfc4)、[Pages 成功紀錄](https://github.com/xdxd-lab/air_music_studio/actions/runs/45381173185) | 分享副本最後提到的版本，也是此次核對時最新的程式版本。新增手別與手指規則、多指撥弦、和弦按鈕和空中選和弦。 |
+| v0.3 | [HTML 快照](../versions/Air-Music_Studio_v0.3.html)、[提交 c68820b](https://github.com/xdxd-lab/air_music_studio/commit/c68820bd7074f7051b94de460f918e21c818dfc4)、[Pages 成功紀錄](https://github.com/xdxd-lab/air_music_studio/actions/runs/45381173185) | 分享副本最後提到的版本，也是當時 v0.3 交接所核對的程式版本。新增手別與手指規則、多指撥弦、和弦按鈕和空中選和弦。 |
 
-v0.3 的 [根目錄入口](../index.html)、版本快照及 [正式站](https://xdxd-lab.github.io/air_music_studio/) 回傳的 HTML 逐位元組相同。Pages 從 `main` 的根目錄部署。分享對話最後記載「部署進行中」，Actions 紀錄顯示已於 2026-11-24 完成。
+當時 v0.3 的 [根目錄入口](../index.html)、版本快照及 [正式站](https://xdxd-lab.github.io/air_music_studio/) 回傳的 HTML 逐位元組相同。Pages 從 `main` 的根目錄部署。分享對話最後記載「部署進行中」，Actions 紀錄顯示已於 2026-11-24 完成。
 
 專案使用 **Air-Music Studio** 名稱。[參考資料與致謝](../REFERENCES.md)保存外部作品的原名、作者與連結，並交代實際採用的技術、相機對照頁及更名調查找到的相關作品。
 
