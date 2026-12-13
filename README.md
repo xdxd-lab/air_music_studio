@@ -33,6 +33,7 @@ A browser-based gesture-controlled music studio with local hand tracking and exp
 - [v0.1](versions/Air-Music_Studio_v0.1.html)：初始雙手追蹤、六弦與撥弦合成。
 - [v0.2](versions/Air-Music_Studio_v0.2.html)：加入相機專用測試、權限診斷及分階段錯誤報告。
 - [開發對話交接與未完成項目](docs/HANDOFF.md)
+- [早期開發對話與設計決策存檔（2026-12-13）](docs/history/2026-11-24-initial-development.md)
 - [工程架構](docs/ARCHITECTURE.md)
 - [Android 實測與驗收](docs/TESTING.md)
 - [參考資料與致謝 / References & acknowledgments](REFERENCES.md)

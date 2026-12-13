@@ -2,6 +2,8 @@
 
 這份交接保存《分析空中撥弦網站版》分享副本中可讀到的更名、Pages 部署及 v0.3 設計決策，並對照 2026-11-27 查到的 GitHub 程式與部署。v0.1、v0.2 的原始開發經過以庫內的版本快照、[版本紀錄](../CHANGELOG.md)和[相機測試筆記](TESTING.md)為依據。
 
+原始工作對話可能刪除，因此另保存 [早期開發對話與設計決策存檔](history/2026-11-24-initial-development.md)；此歷史資料不取代當前版本基準。
+
 ## 2026-12-13 最新交接與版本核對（以本節為準）
 
 本次依使用者指示，先核對其他 AI／開發者已合併的成果，再補充交接資訊，不覆蓋任何較新的程式。檢查時 `main` 的程式基準為 **v0.4.5**（[d023a653](https://github.com/xdxd-lab/air_music_studio/commit/d023a6537ec7aa73af928a7041af7a20f1f7256c)，2026-11-27 UTC）。[Pages 部署紀錄](https://github.com/xdxd-lab/air_music_studio/actions/runs/46032508194)為 completed / success；本次沒有直接讀取正式站的 HTTP 回應。根目錄 index.html 與 v0.4.5 快照的 Git blob SHA 均為 `299b58b2f3df2c3d02b8f099d42aaf12971b56ef`，讀取內容亦相同。後續若 main 有更新，必須重新確認，不把本文件的 SHA 當永久固定基準。
