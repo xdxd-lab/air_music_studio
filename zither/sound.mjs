@@ -1,0 +1,95 @@
+// 每個聲部用「走過的週期」索引環形延遲線。回讀恰好一週期前的樣本，
+// 不把週期取整，也不在滑音時瞬間跳到另一個讀頭位置。
+const colours = {
+  wood: [1, .38, .23, .05, .11, .07, .03, .02],
+  glass: [1, .09, .08, .04],
+  metal: [1, .54, .18, .33, .17, .23, .12, .06, .1],
+  silk: [1, .27, .18, .13, .04, .06],
+}
+const size = 2048
+const waves = {}
+for (const [name, weights] of Object.entries(colours)) {
+  waves[name] = Float32Array.from({ length: size + 1 }, (_, i) =>
+    weights.reduce((sum, w, k) => sum + w * Math.sin(i * (k + 1) * 2 * Math.PI / size), 0))
+}
+
+class StringVoice {
+  constructor(rate) {
+    this.rate = rate
+    // 最低音 60 Hz 加上內插所需的餘量。
+    this.length = 2 ** Math.ceil(Math.log2(rate / 60 + 8))
+    this.mask = this.length - 1
+    this.phaseAt = new Float64Array(this.length)
+    this.line = new Float32Array(this.length)
+    this.slew = 1 - Math.exp(-1 / (.003 * rate))
+    this.gain = 0
+  }
+  start({ key, hz, tone = 'wood', offset = 0 }) {
+    this.key = key
+    this.wave = waves[tone]
+    this.hz = this.target = hz
+    this.gain = tone === 'metal' ? .106 : .135
+    this.decay = Math.exp(-1 / ((tone === 'metal' ? .47 : .8) * this.rate))
+    this.attack = 1 / (this.rate * (tone === 'metal' ? .0006 : .002))
+    this.phase = this.read = this.write = 0
+    this.wait = Math.round(offset * this.rate)
+  }
+  damp() {
+    if (this.wait > 0) this.gain = 0
+    this.decay = Math.exp(-1 / (.003 * this.rate))
+    this.key = null
+  }
+  render(out) {
+    const { mask, line, phaseAt, wave } = this
+    for (let i = 0; i < out.length; i++) {
+      if (this.wait > 0) { this.wait--; continue }
+      let sample
+      if (this.phase < 1) {
+        const pos = this.phase * size, k = Math.floor(pos)
+        sample = wave[k] + (pos - k) * (wave[k + 1] - wave[k])
+      } else {
+        const goal = this.phase - 1
+        while (phaseAt[(this.read + 1) & mask] <= goal) this.read++
+        const k = this.read & mask, next = (k + 1) & mask
+        const t = (goal - phaseAt[k]) / (phaseAt[next] - phaseAt[k])
+        const a = this.read ? line[(k - 1) & mask] : -line[next]
+        const b = line[k], c = line[next], d = line[(k + 2) & mask]
+        // 三次內插減少高音在每次回授時的額外衰減。
+        sample = b + .5 * t * (c - a + t * (2*a - 5*b + 4*c - d + t * (3*(b-c) + d-a)))
+      }
+      phaseAt[this.write & mask] = this.phase
+      line[this.write & mask] = sample
+      out[i] += sample * this.gain * Math.min(1, this.write * this.attack)
+      this.write++
+      this.hz += (this.target - this.hz) * this.slew
+      this.phase += this.hz / this.rate
+      this.gain *= this.decay
+      if (this.gain < .00005) { this.gain = 0; break }
+    }
+  }
+}
+
+export class Bank {
+  constructor(rate) {
+    this.voices = Array.from({ length: 48 }, () => new StringVoice(rate))
+  }
+  send(event) {
+    if (event.type === 'mute') {
+      for (const v of this.voices) v.damp()
+    } else if (event.type === 'bend') {
+      for (const v of this.voices) if (v.gain && v.key === event.key) v.target = event.hz
+    } else {
+      if (event.replace) {
+        for (const v of this.voices) if (v.key === event.key) v.damp()
+      }
+      let quiet = this.voices[0]
+      for (const v of this.voices) if (v.gain < quiet.gain) quiet = v
+      quiet.start(event)
+    }
+  }
+  render(out) {
+    out.fill(0)
+    for (const v of this.voices) if (v.gain) v.render(out)
+    for (let i = 0; i < out.length; i++) out[i] = .89 * Math.tanh(out[i])
+  }
+}

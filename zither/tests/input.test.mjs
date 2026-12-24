@@ -1,0 +1,48 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Input, viewport } from '../input.mjs'
+import { Board } from '../board.mjs'
+
+test('副螢幕與標題列、全螢幕、無 bounds', () => {
+  const w = { innerWidth: 800, outerWidth: 810, outerHeight: 600, innerHeight: 500, screenX: -1805, screenY: 20 }
+  const t = { x: .5, y: .25 }, b = [-1920, 0, 1920, 1080]
+  assert.deepEqual(viewport(t, w, b, false), { x: 840, y: 150 })
+  assert.deepEqual(viewport(t, w, b, true), { x: 400, y: 125 })
+  assert.deepEqual(viewport(t, w, null, false), { x: 400, y: 125 })
+})
+
+test('等第一個 frame 才接管，重複 began、背景及失焦期間的觸點不重播', () => {
+  const log = []
+  const input = new Input((id, phase) => log.push([id, phase]), () => log.push('clear'))
+  const frame = phase => input.receive({ type:'frame', device:0, touches:[{id:7, phase}] }, t => t)
+  input.receive({type:'device', event:'added'})
+  input.pointer(5, 'began')
+  frame('began')
+  frame('began')
+  input.pointer(5, 'began')
+  input.focus(false)
+  frame('began')
+  input.focus(true)
+  frame('moved')
+  input.disconnect()
+  input.pointer(6, 'began')
+  assert.deepEqual(log, [['p:5','began'], 'clear', ['0:7','began'], 'clear', 'clear', ['p:6','began']])
+})
+
+test('不同裝置可重用 id，移除、漏報與取消釋放各自觸點', () => {
+  const board = new Board(() => {})
+  const input = new Input((...args) => board.touch(...args), () => board.reset())
+  function frame(device, phase) {
+    input.receive({type:'frame', device, touches:phase ? [{ id:1, phase, x:.98, y:.2 }] : []}, t => t)
+  }
+  frame(1,'began')
+  frame(2,'began')
+  assert.equal(board.fingers.size, 2)
+  input.receive({type:'device', device:{id:1}, event:'removed'})
+  assert.deepEqual([...board.fingers.keys()], ['2:1'])
+  frame(2,'cancelled')
+  assert.equal(board.fingers.size, 0)
+  frame(3,'began')
+  frame(3)
+  assert.equal(board.fingers.size, 0)
+})
