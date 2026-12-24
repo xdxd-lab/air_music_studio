@@ -53,7 +53,14 @@ export class Board {
     this.name = name
     this.notes = { qin, yang:courses.flat(), se }[name]
   }
-  reset() {
+  reset(from, to) {
+    if (to !== undefined) {
+      const finger = this.fingers.get(from)
+      for (const id of this.fingers.keys()) if (id !== from) this.touch(id, 'cancelled')
+      this.fingers.clear()
+      if (finger) this.fingers.set(to, finger)
+      return
+    }
     this.fingers.clear()
     this.send({ type: 'mute' })
   }

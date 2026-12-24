@@ -2,12 +2,10 @@
 
 在專案根目錄執行 `python3 -m http.server 8080 --bind 127.0.0.1 --directory zither`，開啟 <http://127.0.0.1:8080/>。調低音量，在觸控螢幕用實體滑鼠按「開始演奏」或按 Enter，按 F 進入全螢幕。點一下撥弦，上下滑動可掃弦。「止音」清除所有聲部。
 
-- 預設連線到本機 MTK WebSocket 7778，可用 `?port=17778` 換埠。只用滑鼠或原生觸控請加 `?port=0`。每次連線收到首個 frame 即停用演奏區 Pointer Events，到斷線才恢復。切換與止音可直接觸控。開始、全螢幕需要瀏覽器認可的操作。
+- 預設連線到本機 MTK WebSocket 7778，可用 `?port=17778` 換埠。只用滑鼠或原生觸控請加 `?port=0`。每次連線收到首個 frame 即停用演奏區 Pointer Events，到斷線才恢復。若滑鼠先抵達，首個 frame 會合併 80 ms 內、相距不超過 8 CSS px 的同位置落指。MTK 接管後可用面板操作切換、泛音和止音，並忽略滑鼠對這些按鈕的點擊。開始、全螢幕需要瀏覽器認可的操作。
 - 依 [MTK 協定與網頁範例](https://github.com/xdxd-lab/multi_touch_kit/blob/main/docs/server-protocol.md) 換算座標。視窗模式保持 100% 縮放，勿停靠開發工具。全螢幕或缺失顯示器資料時以整個視口對應面板。
 - 頁面會抑制捲動、縮放事件和選單，但無法阻擋系統桌面手勢。啟用 `--gestures` 時請先單指試玩。三至五指滑動可能切換桌面或開啟 Mission Control。需由使用者決定是否將試玩瀏覽器加入 `--gestures-exclude`。
-- 固定力度，48 聲部。AudioWorklet 以分數延遲回授、自然衰減及軟限幅發聲。失焦、隱藏與 MTK 斷線會清除演奏狀態。
-
-純邏輯檢查使用 `node --test zither/tests/*.test.mjs`。
+- 固定力度，48 聲部。AudioWorklet 以分數延遲回授、自然衰減及 64 樣本預讀限幅發聲（48 kHz 約增加 1.33 ms）。失焦、隱藏與 MTK 斷線會清除演奏狀態。
 
 ## 古琴
 
@@ -27,4 +25,4 @@
 
 `node --test zither/tests/*.test.mjs` 含音位、觸控及離線量測。使用與 AudioWorklet 相同的聲部核心，以 44.1、48 kHz 產生單音樣本，從穩定段以自相關及峰值內插估計基頻，另測 48 聲部同相疊加和止音。測試不輸出至喇叭。
 
-使用 Node 22.4 以上執行 `node zither/tests/simulate.mjs /path/to/mtk-server` 可在獨立本機埠測試模擬 WebSocket。僅開啟模擬程序，使用校正十字模式，停用 UDP 與 TUIO，結束後關閉自己的子程序。手感、音色、實際延遲與面板落點仍待試奏。
+將下列相對路徑換成自己的 MTK 執行檔位置，使用 Node 22.4 以上執行 `node zither/tests/simulate.mjs ./.build/release/mtk-server` 可在獨立本機埠測試模擬 WebSocket。僅開啟模擬程序，使用校正十字模式，停用 UDP 與 TUIO，結束後關閉自己的子程序。手感、音色、實際延遲與面板落點仍待試奏。

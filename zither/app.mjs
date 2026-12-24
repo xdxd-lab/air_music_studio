@@ -141,18 +141,17 @@ function dispatch(id, phase, point) {
   if (!ready) return
   if (phase === 'cancelled') { board.touch(id, phase); markers(); return }
   const { x, y } = point
+  const r = field.getBoundingClientRect()
   if (phase === 'began') {
     const button = document.elementFromPoint(x, y)?.closest('button')
     if (button) { action(button); return }
     // 徽標與琴碼標題不屬於演奏區。離開邊界的既有手指仍須處理放開。
-    const r = field.getBoundingClientRect()
     if (x < r.left || x >= r.right || y < r.top || y >= r.bottom) return
   }
-  const r = field.getBoundingClientRect()
   board.touch(id, phase, { x:(x - r.left) / r.width, y:(y - r.top) / r.height })
   markers()
 }
-const input = new Input(dispatch, () => { board.reset(); markers() })
+const input = new Input(dispatch, (from, to) => { board.reset(from, to); markers() })
 function focus() {
   input.focus(!document.hidden && document.hasFocus())
 }
@@ -195,12 +194,14 @@ for (const [name, phase] of Object.entries({
     e.preventDefault()
     if (name === 'pointerdown') stage.setPointerCapture(e.pointerId)
     if (name === 'pointermove' && !stage.hasPointerCapture(e.pointerId)) return
-    input.pointer(e.pointerId, phase, { x:e.clientX, y:e.clientY })
+    input.pointer(e.pointerId, phase, { x:e.clientX, y:e.clientY }, e.pointerType === 'mouse')
   })
 }
 document.addEventListener('click', e => {
   const button = e.target.closest('button')
-  if (ready && button && (!input.mtk || !e.detail)) action(button)
+  if (!ready || !button || (input.mtk && e.detail)) return
+  if (e.detail) input.rememberMouse(null, { x:e.clientX, y:e.clientY })
+  action(button)
 })
 for (const name of ['contextmenu','gesturestart','gesturechange','wheel']) {
   document.addEventListener(name, e => e.preventDefault(), { passive:false })

@@ -69,8 +69,41 @@ class StringVoice {
   }
 }
 
+// 預讀兩段各 32 個樣本（48 kHz 約 1.33 ms）。每段的起迄增益都不超過
+// 該段峰值所容許的增益。跨段漸變，避免同時重擊時截平波峰或突然改變音量。
+class Limiter {
+  constructor(rate) {
+    this.play = new Float32Array(32)
+    this.ready = new Float32Array(32)
+    this.next = new Float32Array(32)
+    this.cursor = this.peak = this.step = 0
+    this.gain = this.cap = 1
+    this.recover = Math.exp(32 / (.065 * rate))
+  }
+  apply(out) {
+    for (let i = 0; i < out.length; i++) {
+      this.peak = Math.max(this.peak, Math.abs(out[i]))
+      this.next[this.cursor] = out[i]
+      out[i] = this.play[this.cursor++] * this.gain
+      this.gain += this.step
+      if (this.cursor === 32) {
+        const limit = .87 / Math.max(.87, this.peak)
+        const end = Math.min(limit, this.cap, this.gain * this.recover)
+        this.step = (end - this.gain) / 32
+        this.cap = limit
+        this.cursor = this.peak = 0
+        const tmp = this.play
+        this.play = this.ready
+        this.ready = this.next
+        this.next = tmp
+      }
+    }
+  }
+}
+
 export class Bank {
   constructor(rate) {
+    this.limiter = new Limiter(rate)
     this.voices = Array.from({ length: 48 }, () => new StringVoice(rate))
   }
   send(event) {
@@ -90,6 +123,6 @@ export class Bank {
   render(out) {
     out.fill(0)
     for (const v of this.voices) if (v.gain) v.render(out)
-    for (let i = 0; i < out.length; i++) out[i] = .89 * Math.tanh(out[i])
+    this.limiter.apply(out)
   }
 }

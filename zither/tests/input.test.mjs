@@ -46,3 +46,24 @@ test('不同裝置可重用 id，移除、漏報與取消釋放各自觸點', ()
   frame(3)
   assert.equal(board.fingers.size, 0)
 })
+
+test('首個 frame 和滑鼠順序顛倒仍只撥一次，移交後能繼續掃弦', () => {
+  for (const mouseFirst of [true, false]) {
+    const hits = []
+    const board = new Board(e => { if (e.type === 'strike') hits.push(e.key) })
+    board.select('se')
+    const input = new Input((id, phase, p) =>
+      board.touch(id, phase, p && {x:p.x/1000, y:p.y/1000}), (...args) => board.reset(...args))
+    const mouse = () => input.pointer(4, 'began', {x:200, y:20}, true)
+    const frame = (phase, y) => input.receive({
+      type:'frame', device:1, touches:[{id:7, x:202, y, phase}],
+    }, t => t)
+    if (mouseFirst) mouse()
+    frame('began', 22)
+    if (!mouseFirst) mouse()
+    frame('moved', 100)
+    frame('ended', 100)
+    assert.deepEqual(hits, [0,1,2])
+    assert.equal(board.fingers.size, 0)
+  }
+})

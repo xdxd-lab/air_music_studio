@@ -59,8 +59,11 @@ for (const rate of [44100, 48000]) {
     for (let i = 0; i < 48; i++) bank.send({ type:'strike', key:i, hz:220, tone:'metal' })
     const stress = render(bank, rate * .2)
     for (const s of stress) peak = Math.max(peak, Math.abs(s))
-    console.log({rate, count, maxCents:max, worst, peak})
-    assert.ok(peak > 0 && peak < 1)
+    // 同相疊加最容易過載，也應保有波峰形狀，不可連續飽和。
+    const flat = stress.filter((s, i) => Math.abs(s) > .8 && s === stress[i - 1]).length
+    console.log({rate, count, maxCents:max, worst, peak, flat})
+    assert.equal(flat, 0)
+    assert.ok(peak > .8 && peak < .88)
     assert.ok(max <= 5)
     bank.send({type:'mute'})
     assert.ok(render(bank, rate * .05).subarray(-128).every(x => !x))

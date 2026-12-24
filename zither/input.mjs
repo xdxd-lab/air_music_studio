@@ -17,6 +17,7 @@ export class Input {
     this.ids = new Map()
   }
   reset() {
+    this.mouse = null
     this.ids.clear()
     this.clear()
   }
@@ -27,10 +28,16 @@ export class Input {
   disconnect() {
     if (this.mtk) this.reset()
     this.mtk = false
+    this.mouse = null
     this.bounds = null
   }
-  pointer(id, phase, point) {
-    if (this.active && !this.mtk) this.dispatch('p:' + id, phase, point)
+  pointer(id, phase, point, isMouse = false) {
+    if (!this.active || this.mtk) return
+    if (isMouse && phase === 'began') this.rememberMouse('p:' + id, point)
+    this.dispatch('p:' + id, phase, point)
+  }
+  rememberMouse(id, point) {
+    this.mouse = { id, point, time:performance.now() }
   }
   receive(m, project) {
     if (m.type === 'hello' || m.type === 'display') {
@@ -43,7 +50,8 @@ export class Input {
       return
     }
     if (m.type !== 'frame') return
-    if (!this.mtk) { this.mtk = true; this.reset() }
+    const first = !this.mtk
+    this.mtk = true
     if (!this.active) return
     const before = this.ids.get(m.device) || new Set()
     const now = new Set()
@@ -58,6 +66,20 @@ export class Input {
     }
     for (const id of before) {
       if (!now.has(id) && !events.some(e => e[0] === id)) events.push([id, 'cancelled'])
+    }
+    if (first) {
+      // 通常合成點擊比較晚到。若滑鼠先到，移交同一筆觸控，避免重撥或重切按鈕。
+      const mouse = this.mouse
+      const match = mouse && performance.now() - mouse.time < 80
+        ? events.findIndex(([, phase, p]) => phase === 'began' &&
+          Math.hypot(p.x - mouse.point.x, p.y - mouse.point.y) <= 8)
+        : -1
+      if (match < 0) this.reset()
+      else {
+        const [event] = events.splice(match, 1)
+        this.clear(mouse.id, event[0])
+        this.mouse = null
+      }
     }
     this.ids.set(m.device, now)
     // 同一掃描先處理左手落指，右手再撥弦。
