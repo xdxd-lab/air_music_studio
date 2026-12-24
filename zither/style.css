@@ -134,3 +134,31 @@ h1 { font-size:2.6em; margin:.4em 0 }
   .hui:nth-child(even) { padding-top:calc(var(--cap) * .08) }
   .qin .string { padding-left:.7% }
 }
+
+.yang { --cap:clamp(24px,5vh,56px) }
+.yang .field { top:var(--cap); display:flex; bottom:.5% }
+.course { position:relative; width:20%; display:flex; flex-direction:column; padding:0 .4vw; border-left:1px solid #e2bc7e4a }
+.course:first-child { border-left:0 }
+.course::before {
+  content:attr(data-label); height:var(--cap); position:absolute; left:0; right:0; bottom:100%;
+  display:grid; place-content:center; font-size:clamp(10px,1vw,18px); color:var(--brass); letter-spacing:.12em;
+}
+.pad {
+  position:relative; display:grid; flex:1 1 0; place-content:center; min-height:0;
+  font:600 clamp(11px,min(1.28vw,3.4vh),26px)/1 ui-monospace,monospace;
+  background:linear-gradient(90deg,#6e4d37,#47352b 30% 70%,#6e4d37);
+  border-radius:6px; margin:clamp(1px,.22vh,3px) 0; box-shadow:inset 0 0 0 1px #efc4822e,0 2px 3px #1d100a44;
+}
+.course:nth-child(even) .pad { background:linear-gradient(90deg,#426058,#243e37 30% 70%,#426058) }
+.pad::before, .pad::after {
+  content:""; position:absolute; left:4%; top:50%; width:29%; height:1px; background:#e2c39382;
+  box-shadow:0 .24em #e2c39382,0 -.24em #e2c39382;
+}
+.pad::after { left:auto; right:4% }
+.pad.root { color:#ffdb91; box-shadow:inset 0 0 0 1.5px #e8bd6a99 }
+.pad.hit { animation:tap .32s ease-out }
+@keyframes tap { from { background:#beeed9; color:#0d352b; box-shadow:0 0 12px #bce4cc } }
+@media(max-width:680px) {
+  .course::before { letter-spacing:0 }
+  .pad::before, .pad::after { width:15% }
+}

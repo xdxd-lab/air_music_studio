@@ -1,4 +1,4 @@
-import { Board, note, hui, huiX, nearestHui, bridge, span, pluckAt } from './board.mjs'
+import { Board, note, hui, huiX, nearestHui, bridge, span, pluckAt, courses } from './board.mjs'
 import { Input, viewport } from './input.mjs'
 
 const $ = id => document.getElementById(id)
@@ -65,6 +65,27 @@ function markers() {
   })
 }
 
+function drawYang() {
+  $('hint').innerHTML = '<b>402 型簡化</b>雙手交替敲擊同一音位可輪音'
+  const names = ['高音碼 · 左', '高音碼 · 右', '中音碼', '次中音碼', '低音碼']
+  rows = []
+  courses.forEach((column, c) => {
+    const group = document.createElement('div')
+    group.className = 'course'
+    group.dataset.label = names[c]
+    for (const midi of column) {
+      const el = document.createElement('div')
+      el.className = 'pad'
+      if (midi % 12 === 0) el.classList.add('root')
+      el.textContent = note(midi)
+      el.onanimationend = () => el.classList.remove('hit')
+      group.append(el)
+      rows.push(el)
+    }
+    field.append(group)
+  })
+}
+
 function draw() {
   for (const el of document.querySelectorAll('[data-mode]')) {
     el.setAttribute('aria-pressed', el.id === board.name)
@@ -72,6 +93,9 @@ function draw() {
   stage.className = board.name
   field = document.createElement('div')
   field.className = 'field'
+  stage.replaceChildren(field)
+  $('options').hidden = board.name !== 'qin'
+  if (board.name === 'yang') return drawYang()
   rows = board.notes.map(midi => {
     const el = document.createElement('div')
     el.className = 'string'
@@ -80,7 +104,6 @@ function draw() {
     field.append(el)
     return el
   })
-  stage.replaceChildren(field)
   if (board.name === 'qin') decorateQin()
 }
 draw()
@@ -102,7 +125,8 @@ function dispatch(id, phase, point) {
   if (phase === 'began') {
     const button = document.elementFromPoint(x, y)?.closest('button')
     if (button) { action(button); return }
-    const r = stage.getBoundingClientRect()
+    // 徽標與琴碼標題不屬於演奏區。離開邊界的既有手指仍須處理放開。
+    const r = field.getBoundingClientRect()
     if (x < r.left || x >= r.right || y < r.top || y >= r.bottom) return
   }
   const r = field.getBoundingClientRect()

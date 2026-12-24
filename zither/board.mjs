@@ -21,6 +21,21 @@ export function nearestHui(x) {
   return best
 }
 
+// 香港揚琴協會 402 型音名排列圖。由左至右，高音碼兩側分欄，省略短輔助碼。
+export const courses = [
+  [90,88,86,84,83,81,79,78,76,74,72,70,68],
+  [93,91,82,80,77,75,73,71,69,67,65,63,61],
+  [76,74,72,70,68,66,64,62,60,58,56],
+  [67,65,63,61,59,57,55,53,51,49],
+  [60,58,56,54,52,50,48,47,45,43,41],
+]
+export function pad(x, y) {
+  const column = row(x, courses.length)
+  let index = row(y, courses[column].length)
+  for (let c = 0; c < column; c++) index += courses[c].length
+  return index
+}
+
 export class Board {
   constructor(send) {
     this.send = send
@@ -32,7 +47,7 @@ export class Board {
   select(name) {
     this.reset()
     this.name = name
-    this.notes = qin
+    this.notes = name === 'yang' ? courses.flat() : qin
   }
   reset() {
     this.fingers.clear()
@@ -63,6 +78,14 @@ export class Board {
     else this.send({type:'bend', key:i, hz:this.pitch(i)})
   }
   touch(id, phase, point) {
+    // 琴竹只有落下時敲擊。不設共用冷卻時間，同音可由兩手交替重擊。
+    if (this.name === 'yang') {
+      if (phase === 'began') {
+        const key = pad(point.x, point.y)
+        this.send({type:'strike', key, hz:hz(this.notes[key]), tone:'metal'})
+      }
+      return
+    }
     const finger = this.fingers.get(id)
     if (phase === 'cancelled' || (phase === 'ended' && finger?.press)) {
       this.fingers.delete(id)
