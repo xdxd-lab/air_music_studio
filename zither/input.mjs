@@ -127,3 +127,21 @@ export class ButtonClicks {
     return true
   }
 }
+
+// 不依賴 ACK，舊伺服器會直接忽略。每次重連都得重送當下的狀態。
+export class GesturePause {
+  open(socket, visible, fullscreen) {
+    this.socket = socket
+    this.sent = undefined
+    this.sync(visible, fullscreen)
+  }
+  close() {
+    this.socket = null
+  }
+  sync(visible, fullscreen) {
+    const paused = visible && fullscreen
+    if (!this.socket || this.socket.readyState !== this.socket.OPEN || this.sent === paused) return
+    this.socket.send(JSON.stringify({ type:'gestures', paused }))
+    this.sent = paused
+  }
+}

@@ -1,5 +1,5 @@
 import { Board, note, hui, huiX, nearestHui, bridge, span, pluckAt, courses } from './board.mjs'
-import { Input, viewport, ButtonClicks, offscreen } from './input.mjs'
+import { Input, viewport, ButtonClicks, offscreen, GesturePause } from './input.mjs'
 
 const $ = id => document.getElementById(id)
 const stage = $('stage')
@@ -141,6 +141,7 @@ function setVolume(value) {
 setVolume(volume)
 
 function action(button) {
+  if (button.id === 'full') return full()
   if (button.id === 'softer' || button.id === 'louder') {
     setVolume(volume + (button.id === 'softer' ? -10 : 10))
     try { localStorage.setItem(volumeKey, volume) } catch { /* 仍可調整本頁音量。 */ }
@@ -176,6 +177,8 @@ function dispatch(id, phase, point) {
     }
     const button = document.elementFromPoint(x, y)?.closest('button')
     if (button) {
+      // 進入全螢幕需要瀏覽器認可的操作。退出可直接使用 MTK，並配對舊伺服器合成的點擊。
+      if (button.id === 'full' && !isFull()) return
       if (clicks.touch(id, button.id, point)) action(button)
       return
     }
@@ -190,17 +193,43 @@ const input = new Input(dispatch, (from, to) => {
   board.reset(from, to)
   markers()
 })
-function focus() {
-  input.focus(!document.hidden && document.hasFocus())
+const gestures = new GesturePause()
+let pageHidden = false
+function isFull() {
+  return !!(document.fullscreenElement || document.webkitFullscreenElement)
 }
-addEventListener('blur', () => input.focus(false))
+function visible() {
+  return !pageHidden && !document.hidden
+}
+function focus() {
+  input.focus(visible() && (isFull() || document.hasFocus()))
+}
+function syncPage() {
+  gestures.sync(visible(), isFull())
+  focus()
+}
+function fullscreenChanged() {
+  syncPage()
+  checkDisplay()
+  const label = isFull() ? '離開全螢幕' : '全螢幕'
+  $('full').title = label + '（F）'
+  $('full').setAttribute('aria-label', label)
+}
+// 在另一台螢幕使用滑鼠時，仍讓可見的全螢幕頁接收新的面板觸控。
+addEventListener('blur', () => {
+  input.focus(false)
+  if (isFull()) focus()
+})
 addEventListener('focus', focus)
-document.addEventListener('visibilitychange', focus)
-addEventListener('pagehide', () => input.focus(false))
-addEventListener('pageshow', focus)
+document.addEventListener('visibilitychange', syncPage)
+addEventListener('pagehide', () => { pageHidden = true; syncPage() })
+addEventListener('pageshow', () => { pageHidden = false; syncPage() })
+for (const event of ['fullscreenchange', 'webkitfullscreenchange']) {
+  document.addEventListener(event, fullscreenChanged)
+}
 function checkDisplay() {
   const bounds = input.bounds
-  if (document.fullscreenElement || document.webkitFullscreenElement || !bounds) return warn('')
+  if (isFull() || !bounds) return warn('')
   const a = viewport({x:0,y:0}, window, bounds)
   const b = viewport({x:1,y:1}, window, bounds)
   const mismatch = a.x >= innerWidth || a.y >= innerHeight || b.x <= 0 || b.y <= 0
@@ -214,17 +243,22 @@ function status() {
 function connect() {
   if (!Number.isInteger(port) || port < 1 || port > 65535) return
   const socket = new WebSocket('ws://127.0.0.1:' + port)
-  socket.onopen = () => { connected = true; status() }
+  socket.onopen = () => {
+    connected = true
+    gestures.open(socket, visible(), isFull())
+    status()
+  }
   socket.onmessage = e => {
     const prev = input.mtk
     const message = JSON.parse(e.data)
     input.receive(message, (t, bounds) =>
-      viewport(t, window, bounds, document.fullscreenElement || document.webkitFullscreenElement))
+      viewport(t, window, bounds, isFull()))
     if (message.type === 'hello' || message.type === 'display') checkDisplay()
     if (prev !== input.mtk) status()
   }
   socket.onclose = () => {
     connected = false
+    gestures.close()
     input.disconnect()
     warn('')
     status()
@@ -248,7 +282,7 @@ for (const [name, phase] of Object.entries({
 }
 document.addEventListener('click', e => {
   const button = e.target.closest('button')
-  if (!ready || !button || button.id === 'start' || button.id === 'full') return
+  if (!ready || !button || button.id === 'start') return
   if (e.detail && !clicks.mouse(button.id, { x:e.clientX, y:e.clientY })) return
   action(button)
 })
@@ -258,14 +292,13 @@ for (const name of ['contextmenu','gesturestart','gesturechange','wheel']) {
 async function full() {
   const root = document.documentElement
   try {
-    if (document.fullscreenElement || document.webkitFullscreenElement) {
+    if (isFull()) {
       await (document.exitFullscreen || document.webkitExitFullscreen).call(document)
     } else {
       await (root.requestFullscreen || root.webkitRequestFullscreen).call(root)
     }
-  } catch { $('full').hidden = true }
+  } catch { warn('無法切換全螢幕，請使用瀏覽器選單或按 Esc 離開') }
 }
-$('full').onclick = full
 async function start() {
   if (ready || $('start').disabled) return
   $('start').disabled = true

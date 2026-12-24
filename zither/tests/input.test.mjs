@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Input, viewport, ButtonClicks, offscreen } from '../input.mjs'
+import { Input, viewport, ButtonClicks, offscreen, GesturePause } from '../input.mjs'
 import { Board } from '../board.mjs'
 
 test('副螢幕與標題列、全螢幕、無 bounds', () => {
@@ -98,4 +98,23 @@ test('舊主螢幕的座標落在視窗外，F 全螢幕可回到演奏區', () 
   assert.ok(!offscreen(viewport(t,w,[-3840,527,1920,1080],false),w))
   assert.ok(offscreen({x:0,y:990},w))
   assert.ok(offscreen({x:NaN,y:0},w))
+})
+
+test('全螢幕且可見才暫停，重連時重送，不等伺服器回覆', () => {
+  const sent = []
+  const socket = { readyState:1, OPEN:1, send:text => sent.push(JSON.parse(text)) }
+  const gestures = new GesturePause()
+  gestures.sync(true, true)
+  gestures.open(socket, true, false)
+  gestures.sync(true, true)
+  gestures.sync(true, true)
+  gestures.sync(false, true)
+  gestures.sync(true, true)
+  socket.readyState = 2
+  gestures.sync(true, false)
+  gestures.close()
+  gestures.sync(true, false)
+  gestures.open({ ...socket, readyState:1 }, true, true)
+  gestures.sync(true, false)
+  assert.deepEqual(sent, [false,true,false,true,true,false].map(paused => ({type:'gestures', paused})))
 })
