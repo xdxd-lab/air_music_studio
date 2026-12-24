@@ -21,6 +21,10 @@ export function nearestHui(x) {
   return best
 }
 
+// 瑟由下往上，內九接中七，外九重複內九。絕對音高為試奏設定。
+const nine = [67,64,62,60,57,55,52,50,48]
+export const se = [...nine, 84,81,79,76,74,72,69, ...nine]
+
 // 香港揚琴協會 402 型音名排列圖。由左至右，高音碼兩側分欄，省略短輔助碼。
 export const courses = [
   [90,88,86,84,83,81,79,78,76,74,72,70,68],
@@ -47,7 +51,7 @@ export class Board {
   select(name) {
     this.reset()
     this.name = name
-    this.notes = name === 'yang' ? courses.flat() : qin
+    this.notes = { qin, yang:courses.flat(), se }[name]
   }
   reset() {
     this.fingers.clear()
@@ -68,6 +72,10 @@ export class Board {
     return open / lengthAt(f.x + f.adjust)
   }
   strike(i, offset = 0) {
+    if (this.name === 'se') {
+      this.send({type:'strike', key:i, hz:hz(se[i]), tone:'silk', offset})
+      return
+    }
     const glass = this.harmonic && this.stop(i)
     this.send({ type:'strike', key:i, hz:this.pitch(i), tone:glass ? 'glass' : 'wood', replace:true, offset })
   }
@@ -93,7 +101,7 @@ export class Board {
       return
     }
     const i = row(point.y, this.notes.length)
-    if (phase === 'began' && point.x < pluckAt) {
+    if (this.name === 'qin' && phase === 'began' && point.x < pluckAt) {
       const x = Math.max(bridge - span, point.x)
       const ratio = lengthAt(x)
       const snapped = 2 ** (Math.round(12 * Math.log2(ratio)) / 12)

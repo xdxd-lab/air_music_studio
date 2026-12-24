@@ -86,6 +86,24 @@ function drawYang() {
   })
 }
 
+function decorateSe() {
+  $('hint').innerHTML = '<b>五聲 · 近似定弦</b>輕觸最近的弦，向上或向下掃弦'
+  rows.forEach((el, i) => {
+    const pitch = note(board.notes[i])
+    el.innerHTML = '<small>' + String(i+1).padStart(2,'0') + '</small>' + pitch +
+      '<i></i><b>' + pitch + '</b>'
+    el.style.setProperty('--post', 28 + (board.notes[i] - 48) * 1.3 + '%')
+  })
+  for (const [start, count, text] of [[0,9,'外九'], [9,7,'中七'], [16,9,'內九']]) {
+    const label = document.createElement('span')
+    label.className = 'group'
+    label.textContent = text
+    label.style.top = start * 4 + '%'
+    label.style.height = count * 4 + '%'
+    stage.append(label)
+  }
+}
+
 function draw() {
   for (const el of document.querySelectorAll('[data-mode]')) {
     el.setAttribute('aria-pressed', el.id === board.name)
@@ -105,6 +123,7 @@ function draw() {
     return el
   })
   if (board.name === 'qin') decorateQin()
+  if (board.name === 'se') decorateSe()
 }
 draw()
 
