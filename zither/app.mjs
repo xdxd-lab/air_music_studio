@@ -1,5 +1,5 @@
 import { Board, note, hui, huiX, nearestHui, bridge, span, pluckAt, courses } from './board.mjs'
-import { Input, viewport } from './input.mjs'
+import { Input, viewport, ButtonClicks, offscreen } from './input.mjs'
 
 const $ = id => document.getElementById(id)
 const stage = $('stage')
@@ -127,7 +127,24 @@ function draw() {
 }
 draw()
 
+const volumeKey = 'zither.volume'
+let volume = 80
+try {
+  const saved = localStorage.getItem(volumeKey)
+  if (saved !== null && /^(100|[0-9]0|0)$/.test(saved)) volume = Number(saved)
+} catch { /* 私密瀏覽可能停用儲存。 */ }
+function setVolume(value) {
+  volume = Math.min(100, Math.max(0, value))
+  $('volume').value = volume + '%'
+  send({ type:'volume', value:volume })
+}
+setVolume(volume)
+
 function action(button) {
+  if (button.id === 'softer' || button.id === 'louder') {
+    setVolume(volume + (button.id === 'softer' ? -10 : 10))
+    try { localStorage.setItem(volumeKey, volume) } catch { /* 仍可調整本頁音量。 */ }
+  }
   if (button.dataset.mode) { board.select(button.id); draw() }
   if (button.id === 'mute') { board.reset(); markers() }
   if (button.id === 'assist' || button.id === 'harmonic') {
@@ -137,21 +154,42 @@ function action(button) {
     markers()
   }
 }
+const clicks = new ButtonClicks()
+let noticeTimer
+function warn(text) {
+  clearTimeout(noticeTimer)
+  $('notice').hidden = !text
+  if (!text) return
+  $('notice').textContent = text
+  noticeTimer = setTimeout(() => { $('notice').hidden = true }, 5000)
+}
 function dispatch(id, phase, point) {
   if (!ready) return
+  if (phase === 'cancelled' || phase === 'ended') clicks.release(id)
   if (phase === 'cancelled') { board.touch(id, phase); markers(); return }
   const { x, y } = point
   const r = field.getBoundingClientRect()
   if (phase === 'began') {
+    if (offscreen(point, window)) {
+      warn('觸點在視窗外，請將視窗移至觸控螢幕並按 F 全螢幕')
+      return
+    }
     const button = document.elementFromPoint(x, y)?.closest('button')
-    if (button) { action(button); return }
+    if (button) {
+      if (clicks.touch(id, button.id, point)) action(button)
+      return
+    }
     // 徽標與琴碼標題不屬於演奏區。離開邊界的既有手指仍須處理放開。
     if (x < r.left || x >= r.right || y < r.top || y >= r.bottom) return
   }
   board.touch(id, phase, { x:(x - r.left) / r.width, y:(y - r.top) / r.height })
   markers()
 }
-const input = new Input(dispatch, (from, to) => { board.reset(from, to); markers() })
+const input = new Input(dispatch, (from, to) => {
+  clicks.releaseAll()
+  board.reset(from, to)
+  markers()
+})
 function focus() {
   input.focus(!document.hidden && document.hasFocus())
 }
@@ -160,7 +198,15 @@ addEventListener('focus', focus)
 document.addEventListener('visibilitychange', focus)
 addEventListener('pagehide', () => input.focus(false))
 addEventListener('pageshow', focus)
-addEventListener('resize', () => input.reset())
+function checkDisplay() {
+  const bounds = input.bounds
+  if (document.fullscreenElement || document.webkitFullscreenElement || !bounds) return warn('')
+  const a = viewport({x:0,y:0}, window, bounds)
+  const b = viewport({x:1,y:1}, window, bounds)
+  const mismatch = a.x >= innerWidth || a.y >= innerHeight || b.x <= 0 || b.y <= 0
+  warn(mismatch ? '視窗與觸控螢幕位置不符，請移至觸控螢幕並按 F 全螢幕' : '')
+}
+addEventListener('resize', () => { input.reset(); checkDisplay() })
 
 function status() {
   $('status').textContent = input.mtk ? 'MTK 觸控' : connected ? '等待觸控' : '指標模式'
@@ -171,13 +217,16 @@ function connect() {
   socket.onopen = () => { connected = true; status() }
   socket.onmessage = e => {
     const prev = input.mtk
-    input.receive(JSON.parse(e.data), (t, bounds) =>
+    const message = JSON.parse(e.data)
+    input.receive(message, (t, bounds) =>
       viewport(t, window, bounds, document.fullscreenElement || document.webkitFullscreenElement))
+    if (message.type === 'hello' || message.type === 'display') checkDisplay()
     if (prev !== input.mtk) status()
   }
   socket.onclose = () => {
     connected = false
     input.disconnect()
+    warn('')
     status()
     setTimeout(connect, 2000)
   }
@@ -199,8 +248,8 @@ for (const [name, phase] of Object.entries({
 }
 document.addEventListener('click', e => {
   const button = e.target.closest('button')
-  if (!ready || !button || (input.mtk && e.detail)) return
-  if (e.detail) input.rememberMouse(null, { x:e.clientX, y:e.clientY })
+  if (!ready || !button || button.id === 'start' || button.id === 'full') return
+  if (e.detail && !clicks.mouse(button.id, { x:e.clientX, y:e.clientY })) return
   action(button)
 })
 for (const name of ['contextmenu','gesturestart','gesturechange','wheel']) {
@@ -226,6 +275,8 @@ async function start() {
     await audio.audioWorklet.addModule('./worklet.mjs')
     node = new AudioWorkletNode(audio, 'strings', {numberOfInputs:0, outputChannelCount:[1]})
     node.connect(audio.destination)
+    setVolume(volume)
+    checkDisplay()
     $('gate').hidden = true
     ready = true
     focus()

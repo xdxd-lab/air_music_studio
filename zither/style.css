@@ -185,3 +185,21 @@ h1 { font-size:2.6em; margin:.4em 0 }
   .se .string { font-size:clamp(8px,2.4vh,12px) }
   .se .string::before { right:7% }
 }
+
+.volume { display:flex; align-items:center; gap:.15em; border-radius:9px; background:#090f0f }
+.volume button { min-width:2.55em; padding:0; color:var(--jade) }
+#volume { min-width:3.2em; text-align:center; font-size:.83em; font-variant-numeric:tabular-nums }
+#notice {
+  position:fixed; top:23%; left:50%; transform:translateX(-50%); z-index:4; pointer-events:none;
+  background:#402e22; color:#ffe4b3; border:1px solid #c79f6b; padding:.65em 1em;
+  border-radius:9px; text-align:center; width:max-content; max-width:95%; font-size:.92rem;
+}
+@media(max-width:1220px) { #status { display:none } }
+@media(max-width:970px) { nav { position:static; transform:none } }
+@media(max-width:540px) {
+  .volume button { min-width:2.2em }
+  nav button { min-width:3em; padding:0 .4em }
+}
+@media(max-width:360px) {
+  header { flex-wrap:wrap; gap:3px; justify-content:center }
+}

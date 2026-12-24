@@ -71,3 +71,32 @@ for (const rate of [44100, 48000]) {
     assert.ok(render(bank, rate * 7).subarray(-128).every(x => !x))
   })
 }
+
+test('音量在限幅後生效，單音與齊奏保有相近的有效值', () => {
+  const rms = data => Math.sqrt(data.reduce((sum, x) => sum + x*x, 0) / data.length)
+  function play(notes, tone, value) {
+    const bank = new Bank(48000)
+    bank.send({type:'volume', value})
+    render(bank, 4800)
+    notes.forEach((midi, key) => bank.send({type:'strike', key, tone, hz:hz(midi)}))
+    const data = render(bank, 48000 * .52)
+    assert.ok(data.every(x => Math.abs(x) <= .871 * value / 100 + 1e-7))
+    const initial = rms(data.subarray(960, 5760))
+    // 密集齊奏不可先被起音峰值壓低，再於已無新觸點時明顯變響。
+    if (notes.length > 1 && value > 0) {
+      for (let start = 5760; start < data.length; start += 4800) {
+        const later = rms(data.subarray(start, start + 4800))
+        assert.ok(20 * Math.log10(later / initial) < 3, tone + ' 限幅回彈 ' + start)
+      }
+    }
+    return initial
+  }
+  for (const [notes, tone] of [[qin,'wood'], [se,'silk'], [courses.flat(),'metal']]) {
+    const single = play([notes[0]], tone, 80)
+    const chord = play(notes, tone, 80)
+    assert.ok(single > .2, tone + ' 單音過小 ' + single)
+    assert.ok(Math.abs(20 * Math.log10(chord / single)) < 6, tone + ' 齊奏失衡 ' + chord)
+    assert.ok(Math.abs(play(notes, tone, 40) * 2 - chord) < 1e-5)
+    assert.ok(play(notes, tone, 0) < 1e-6)
+  }
+})

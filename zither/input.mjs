@@ -91,3 +91,39 @@ export class Input {
     this.ids.delete(device)
   }
 }
+
+export function offscreen({ x, y }, w) {
+  return !(x >= 0 && y >= 0 && x < w.innerWidth && y < w.innerHeight)
+}
+
+// 系統單指 tap 在放開時才於起點合成 click。兩條事件路徑可能先後顛倒，
+// 只配對異來源的同一次按鈕操作，保留連續滑鼠點擊和多指連按。
+export class ButtonClicks {
+  constructor() { this.reset() }
+  reset() { this.pending = [] }
+  releaseAll() {
+    for (const item of this.pending) {
+      if (item.until === Infinity) item.until = performance.now() + 120
+    }
+  }
+  release(id) {
+    for (const item of this.pending) {
+      if (item.id === id && item.until === Infinity) item.until = performance.now() + 120
+    }
+  }
+  touch(id, button, point) { return this.accept(id, button, point) }
+  mouse(button, point) { return this.accept(null, button, point) }
+  accept(id, button, point) {
+    const time = performance.now()
+    this.pending = this.pending.filter(item => item.until >= time)
+    const index = this.pending.findIndex(item =>
+      (id === null) !== (item.id === null) && item.button === button &&
+      Math.hypot(item.point.x - point.x, item.point.y - point.y) <= 12)
+    if (index !== -1) {
+      this.pending.splice(index, 1)
+      return false
+    }
+    this.pending.push({ id, button, point, until:id === null ? time + 120 : Infinity })
+    return true
+  }
+}

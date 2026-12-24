@@ -1,6 +1,8 @@
 // 每個聲部用「走過的週期」索引環形延遲線。回讀恰好一週期前的樣本，
 // 不把週期取整，也不在滑音時瞬間跳到另一個讀頭位置。
 const colours = {
+  // 低弦補強二至六倍頻，讓小喇叭不必重現完整基頻仍有清楚的音高。
+  bass: [.82, .55, .42, .26, .24, .16, .09, .05],
   wood: [1, .38, .23, .05, .11, .07, .03, .02],
   glass: [1, .09, .08, .04],
   metal: [1, .54, .18, .33, .17, .23, .12, .06, .1],
@@ -26,9 +28,11 @@ class StringVoice {
   }
   start({ key, hz, tone = 'wood', offset = 0 }) {
     this.key = key
-    this.wave = waves[tone]
+    // 以音高決定初始相位，避免大量不同音高同時起音時，第一個波峰對齊。
+    this.origin = (hz * .61803398875) % 1
+    this.wave = waves[tone === 'wood' && hz < 120 ? 'bass' : tone]
     this.hz = this.target = hz
-    this.gain = tone === 'metal' ? .106 : .135
+    this.gain = this.initial = tone === 'metal' ? .106 : .135
     this.decay = Math.exp(-1 / ((tone === 'metal' ? .47 : .8) * this.rate))
     this.attack = 1 / (this.rate * (tone === 'metal' ? .0006 : .002))
     this.phase = this.read = this.write = 0
@@ -45,14 +49,14 @@ class StringVoice {
       if (this.wait > 0) { this.wait--; continue }
       let sample
       if (this.phase < 1) {
-        const pos = this.phase * size, k = Math.floor(pos)
+        const pos = ((this.phase + this.origin) % 1) * size, k = Math.floor(pos)
         sample = wave[k] + (pos - k) * (wave[k + 1] - wave[k])
       } else {
         const goal = this.phase - 1
         while (phaseAt[(this.read + 1) & mask] <= goal) this.read++
         const k = this.read & mask, next = (k + 1) & mask
         const t = (goal - phaseAt[k]) / (phaseAt[next] - phaseAt[k])
-        const a = this.read ? line[(k - 1) & mask] : -line[next]
+        const a = this.read ? line[(k - 1) & mask] : 2 * line[k] - line[next]
         const b = line[k], c = line[next], d = line[(k + 2) & mask]
         // 三次內插減少高音在每次回授時的額外衰減。
         sample = b + .5 * t * (c - a + t * (2*a - 5*b + 4*c - d + t * (3*(b-c) + d-a)))
@@ -78,7 +82,7 @@ class Limiter {
     this.next = new Float32Array(32)
     this.cursor = this.peak = this.step = 0
     this.gain = this.cap = 1
-    this.recover = Math.exp(32 / (.065 * rate))
+    this.recover = Math.exp(32 / (.12 * rate))
   }
   apply(out) {
     for (let i = 0; i < out.length; i++) {
@@ -104,10 +108,17 @@ class Limiter {
 export class Bank {
   constructor(rate) {
     this.limiter = new Limiter(rate)
+    this.mix = 4.4
+    this.release = 1 - Math.exp(-1 / (.09 * rate))
+    this.attack = 1 - Math.exp(-1 / (.0015 * rate))
+    this.volume = this.target = 1
+    this.fade = 1 - Math.exp(-1 / (.004 * rate))
     this.voices = Array.from({ length: 48 }, () => new StringVoice(rate))
   }
   send(event) {
-    if (event.type === 'mute' || event.type === 'damp') {
+    if (event.type === 'volume') {
+      this.target = Math.max(0, Math.min(1, event.value / 100))
+    } else if (event.type === 'mute' || event.type === 'damp') {
       for (const v of this.voices) if (event.type === 'mute' || event.key === v.key) v.damp()
     } else if (event.type === 'bend') {
       for (const v of this.voices) if (v.gain && v.key === event.key) v.target = event.hz
@@ -122,7 +133,25 @@ export class Bank {
   }
   render(out) {
     out.fill(0)
-    for (const v of this.voices) if (v.gain) v.render(out)
+    // 依聲部剩餘能量預留混音空間，避免由瞬間峰值決定整段齊奏的音量。
+    let power = 0, continuing = false
+    for (const v of this.voices) if (v.gain) {
+      if (v.write) continuing = true
+      if (v.wait < out.length) power += Math.min(1, 1.6 * v.gain / v.initial) ** 2
+      v.render(out)
+    }
+    const mix = 4.4 / Math.sqrt(Math.max(1, power))
+    if (!continuing) this.mix = mix
+    const slew = mix < this.mix ? this.attack : this.release
+    for (let i = 0; i < out.length; i++) {
+      this.mix += (mix - this.mix) * slew
+      out[i] *= this.mix
+    }
     this.limiter.apply(out)
+    // 音量在限幅後調整，多弦齊響也遵守使用者設定。
+    for (let i = 0; i < out.length; i++) {
+      this.volume += (this.target - this.volume) * this.fade
+      out[i] *= this.volume
+    }
   }
 }
