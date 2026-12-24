@@ -7,33 +7,88 @@ export function row(y, count) {
   return Math.max(0, Math.min(count - 1, Math.floor(y * count)))
 }
 
+export const qin = [36, 38, 41, 43, 45, 48, 50]
+export const hui = [1/8, 1/6, 1/5, 1/4, 1/3, 2/5, 1/2, 3/5, 2/3, 3/4, 4/5, 5/6, 7/8]
+export const partial = [8, 6, 5, 4, 3, 5, 2, 5, 3, 4, 5, 6, 8]
+export const bridge = .97, span = .9, pluckAt = .884
+export const huiX = i => bridge - span * hui[i]
+const lengthAt = x => Math.max(.095, Math.min(1, (bridge - x) / span))
+export function nearestHui(x) {
+  let best = 0
+  for (let i = 1; i < hui.length; i++) {
+    if (Math.abs(x - huiX(i)) < Math.abs(x - huiX(best))) best = i
+  }
+  return best
+}
+
 export class Board {
   constructor(send) {
     this.send = send
     this.fingers = new Map()
-    this.select('bench')
+    this.assist = true
+    this.harmonic = false
+    this.select('qin')
   }
   select(name) {
     this.reset()
     this.name = name
-    this.notes = [48, 50, 52, 55, 57]
+    this.notes = qin
   }
   reset() {
     this.fingers.clear()
     this.send({ type: 'mute' })
   }
-  strike(i, offset) {
-    this.send({ type: 'strike', key: i, hz: hz(this.notes[i]), offset })
+  stop(i) {
+    let best
+    for (const f of this.fingers.values()) {
+      if (f.press && f.i === i && (!best || f.x > best.x)) best = f
+    }
+    return best
+  }
+  pitch(i) {
+    const f = this.stop(i)
+    const open = hz(this.notes[i])
+    if (!f) return open
+    if (this.harmonic) return open * partial[nearestHui(f.x)]
+    return open / lengthAt(f.x + f.adjust)
+  }
+  strike(i, offset = 0) {
+    const glass = this.harmonic && this.stop(i)
+    this.send({ type:'strike', key:i, hz:this.pitch(i), tone:glass ? 'glass' : 'wood', replace:true, offset })
+  }
+  changeStop(i, release) {
+    // 泛音放指後仍保留餘韻。按音放開最後一指時快速衰減，避免跳回散音。
+    if (this.harmonic) return
+    if (release && !this.stop(i)) this.send({type:'damp', key:i})
+    else this.send({type:'bend', key:i, hz:this.pitch(i)})
   }
   touch(id, phase, point) {
-    if (phase === 'cancelled') { this.fingers.delete(id); return }
+    const finger = this.fingers.get(id)
+    if (phase === 'cancelled' || (phase === 'ended' && finger?.press)) {
+      this.fingers.delete(id)
+      if (finger?.press) this.changeStop(finger.i, true)
+      return
+    }
     const i = row(point.y, this.notes.length)
+    if (phase === 'began' && point.x < pluckAt) {
+      const x = Math.max(bridge - span, point.x)
+      const ratio = lengthAt(x)
+      const snapped = 2 ** (Math.round(12 * Math.log2(ratio)) / 12)
+      const adjust = this.assist ? (ratio - snapped) * span : 0
+      this.fingers.set(id, { press:true, i, x, adjust })
+      this.changeStop(i, false)
+      return
+    }
+    if (finger?.press) {
+      finger.x = Math.max(bridge - span, Math.min(pluckAt, point.x))
+      this.changeStop(finger.i, false)
+      return
+    }
     if (phase === 'began') {
       this.fingers.set(id, { i })
       this.strike(i, 0)
       return
     }
-    const finger = this.fingers.get(id)
     if (!finger) return
     const steps = Math.abs(i - finger.i)
     const step = Math.sign(i - finger.i)

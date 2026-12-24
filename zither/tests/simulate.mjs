@@ -14,13 +14,14 @@ await once(probe, 'listening')
 const { port } = probe.address()
 probe.close()
 await once(probe, 'close')
-const child = spawn(exe, ['--simulate', '--no-udp', '--no-tuio', '--ws', String(port)], {
+const child = spawn(exe, ['--simulate', '--simulate-pattern', 'calibration', '--no-udp', '--no-tuio', '--ws', String(port)], {
   stdio:'inherit', env:{ ...process.env, MTK_CALIBRATION:'off' },
 })
 const exited = once(child, 'exit')
 const screen = { innerWidth:1920, innerHeight:1080 }
 let frames = 0, hits = 0, hello = false, socket, timer
 const board = new Board(e => { if (e.type === 'strike') hits++ })
+// 校正十字含右側撥弦區。一般鼓面模式的 x 最大為 0.8，只會按弦。
 const input = new Input((...args) => board.touch(...args), () => board.reset())
 try {
   await new Promise((resolve, reject) => {
@@ -41,7 +42,7 @@ try {
           const p = viewport(t, screen, null, true)
           return { x:p.x / 1920, y:p.y / 1080 }
         })
-        if (frames >= 150 && hits) resolve()
+        if (frames >= 45 && hits) resolve()
       }
     }
     connect()

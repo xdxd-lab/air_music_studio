@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Bank } from '../sound.mjs'
-import { hz } from '../board.mjs'
+import { hz, qin, partial, hui } from '../board.mjs'
 
 function render(bank, count) {
   const samples = new Float32Array(count)
@@ -45,7 +45,11 @@ for (const rate of [44100, 48000]) {
       for (const s of data) peak = Math.max(peak, Math.abs(s))
       count++
     }
-    for (const midi of [36, 48, 60, 69, 76]) check(hz(midi), 'wood')
+    for (const midi of qin) {
+      check(hz(midi), 'wood')
+      for (const ratio of hui) check(hz(midi) / ratio, 'wood')
+      for (const multiple of partial) check(hz(midi) * multiple, 'glass')
+    }
     check(83.47, 'wood', true)
     check(317.13, 'wood', true)
     check(65.95, 'wood', true)

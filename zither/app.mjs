@@ -1,4 +1,4 @@
-import { Board, note } from './board.mjs'
+import { Board, note, hui, huiX, nearestHui, bridge, span, pluckAt } from './board.mjs'
 import { Input, viewport } from './input.mjs'
 
 const $ = id => document.getElementById(id)
@@ -10,12 +10,60 @@ function send(event) {
   node?.port.postMessage(event)
   if (event.type === 'strike') {
     const el = rows[event.key]
-    el.classList.remove('hit')
-    void el.offsetWidth
-    el.classList.add('hit')
+    if (el.classList.contains('hit')) {
+      for (const animation of el.getAnimations({subtree:true})) animation.currentTime = 0
+    } else {
+      el.classList.add('hit')
+    }
   }
 }
 const board = new Board(send)
+
+function options() {
+  $('assist').setAttribute('aria-pressed', board.assist)
+  $('harmonic').setAttribute('aria-pressed', board.harmonic)
+  $('assist').hidden = board.harmonic
+  $('hint').innerHTML = board.harmonic
+    ? '<b>泛音</b>左手按住徽位，右手撥弦，再放開左手'
+    : '<b>正調</b>右側撥弦，左側按住同弦滑音'
+}
+
+function decorateQin() {
+  const pct = x => (x * 100) + '%'
+  stage.style.setProperty('--bridge', pct(bridge))
+  stage.style.setProperty('--nut', pct(bridge - span))
+  stage.style.setProperty('--pluck', pct(pluckAt))
+  hui.forEach((_, i) => {
+    const dot = document.createElement('span')
+    dot.className = 'hui'
+    dot.style.left = pct(huiX(i))
+    dot.textContent = i + 1
+    stage.append(dot)
+  })
+  const trim = document.createElement('div')
+  trim.className = 'trim'
+  trim.innerHTML = '<span>按弦</span><span>撥弦</span><span>岳山</span>'
+  stage.append(trim)
+  rows.forEach((el, i) => {
+    el.style.setProperty('--gauge', (3.8 - i * .34) + 'px')
+    el.innerHTML = '<small>' + (i+1) + '</small>' + note(board.notes[i]) + '<i hidden></i>'
+  })
+  options()
+}
+
+function markers() {
+  if (board.name !== 'qin') return
+  rows.forEach((el, i) => {
+    const dot = el.querySelector('i')
+    const f = board.stop(i)
+    dot.hidden = !f
+    if (f) {
+      const x = board.harmonic ? huiX(nearestHui(f.x)) : f.x + f.adjust
+      dot.style.left = x * 100 + '%'
+      dot.textContent = board.pitch(i).toFixed(1)
+    }
+  })
+}
 
 function draw() {
   for (const el of document.querySelectorAll('[data-mode]')) {
@@ -28,20 +76,28 @@ function draw() {
     const el = document.createElement('div')
     el.className = 'string'
     el.textContent = note(midi)
+    el.onanimationend = () => el.classList.remove('hit')
     field.append(el)
     return el
   })
   stage.replaceChildren(field)
+  if (board.name === 'qin') decorateQin()
 }
 draw()
 
 function action(button) {
   if (button.dataset.mode) { board.select(button.id); draw() }
-  if (button.id === 'mute') board.reset()
+  if (button.id === 'mute') { board.reset(); markers() }
+  if (button.id === 'assist' || button.id === 'harmonic') {
+    board.reset()
+    board[button.id] = !board[button.id]
+    options()
+    markers()
+  }
 }
 function dispatch(id, phase, point) {
   if (!ready) return
-  if (phase === 'cancelled') { board.touch(id, phase); return }
+  if (phase === 'cancelled') { board.touch(id, phase); markers(); return }
   const { x, y } = point
   if (phase === 'began') {
     const button = document.elementFromPoint(x, y)?.closest('button')
@@ -51,8 +107,9 @@ function dispatch(id, phase, point) {
   }
   const r = field.getBoundingClientRect()
   board.touch(id, phase, { x:(x - r.left) / r.width, y:(y - r.top) / r.height })
+  markers()
 }
-const input = new Input(dispatch, () => board.reset())
+const input = new Input(dispatch, () => { board.reset(); markers() })
 function focus() {
   input.focus(!document.hidden && document.hasFocus())
 }
@@ -138,5 +195,6 @@ addEventListener('keydown', e => {
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
   if (!ready && e.key === 'Enter') start()
   if (ready && e.key.toLowerCase() === 'f') full()
-  if (ready && e.code === 'Space' && e.target.tagName !== 'BUTTON') board.reset()
+  if (ready && e.code === 'Space' && e.target.tagName !== 'BUTTON') action($('mute'))
+  if (ready && board.name === 'qin' && /^[1-7]$/.test(e.key)) board.strike(Number(e.key) - 1)
 })

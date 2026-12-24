@@ -74,8 +74,8 @@ export class Bank {
     this.voices = Array.from({ length: 48 }, () => new StringVoice(rate))
   }
   send(event) {
-    if (event.type === 'mute') {
-      for (const v of this.voices) v.damp()
+    if (event.type === 'mute' || event.type === 'damp') {
+      for (const v of this.voices) if (event.type === 'mute' || event.key === v.key) v.damp()
     } else if (event.type === 'bend') {
       for (const v of this.voices) if (v.gain && v.key === event.key) v.target = event.hz
     } else {
