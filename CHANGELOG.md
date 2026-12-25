@@ -1,5 +1,9 @@
 # Changelog
 
+## Zither v0 — 2026-12-26
+- Add a separate touch instrument in `zither/` with guqin, yangqin and se. It is versioned independently from Air-Music Studio and does not use the camera or microphone.
+- Play with a mouse, or with up to ten fingers on a Mac touchscreen through MultiTouchKit. Phones and tablets are not yet tested.
+
 ## v0.4.5
 - Default to touch fingering without opening the playing overlay or requesting a microphone automatically.
 - Map six touch-band centers and widths to the relative gaps of one measured D-key qudi. Increase the baseline spacing by 50%, keeping the existing adjustment menu.
