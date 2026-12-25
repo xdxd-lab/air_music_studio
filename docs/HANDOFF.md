@@ -4,6 +4,13 @@
 
 原始工作對話可能刪除，因此另保存 [早期開發對話與設計決策存檔](history/2026-11-24-initial-development.md)；此歷史資料不取代當前版本基準。
 
+## 2026-12-26 新增觸控樂器「弦上」v0
+
+- 程式在 [zither/](../zither/README.md)，與根目錄的 Air-Music Studio 沒有共用程式碼，也沒有修改正式入口。後續版本在該目錄繼續開發。
+- 測試：在儲存庫根目錄執行 `node --test zither/tests/*.test.mjs`。
+- 待驗證：全螢幕暫停 MTK 手勢的實際演奏、手機與平板的原生多點觸控、從 HTTPS 網站連線到本機 MTK、觸碰到出聲的延遲。
+- 已知差距：揚琴低、中音的拍頻比參考錄音弱。面板沒有壓力值，所以力度固定。揚琴未模擬變音槽，瑟的音高與柱位是試奏用的近似設定。
+
 ## 2026-12-13 最新交接與版本核對（以本節為準）
 
 本次依使用者指示，先核對其他 AI／開發者已合併的成果，再補充交接資訊，不覆蓋任何較新的程式。檢查時 `main` 的程式基準為 **v0.4.5**（[d023a653](https://github.com/xdxd-lab/air_music_studio/commit/d023a6537ec7aa73af928a7041af7a20f1f7256c)，2026-11-27 UTC）。[Pages 部署紀錄](https://github.com/xdxd-lab/air_music_studio/actions/runs/46032508194)為 completed / success；本次沒有直接讀取正式站的 HTTP 回應。根目錄 index.html 與 v0.4.5 快照的 Git blob SHA 均為 `299b58b2f3df2c3d02b8f099d42aaf12971b56ef`，讀取內容亦相同。後續若 main 有更新，必須重新確認，不把本文件的 SHA 當永久固定基準。
