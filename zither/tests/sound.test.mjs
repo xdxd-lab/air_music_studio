@@ -116,10 +116,10 @@ test('同格每秒 40 擊，超過聲部上限仍能持續敲擊、限幅與止�
   assert.ok(render(bank, 4800).subarray(-128).every(x => !x))
 })
 
-// 以 100 ms Hann 窗分析輸出。逐頻點用 Goertzel 算功率，避免依賴外部 FFT 套件。
+// 以 Hann 窗分析輸出。逐頻點用 Goertzel 算功率，避免依賴外部 FFT 套件。
 function spectrum(samples) {
   const n = samples.length
-  let norm = 0, energy = 0, weighted = 0, bass = 0
+  let norm = 0, energy = 0, weighted = 0, bass = 0, treble = 0
   const data = Float64Array.from(samples, (x, i) => {
     const w = .5 - .5 * Math.cos(2 * Math.PI * i / (n - 1))
     norm += w * w
@@ -138,32 +138,84 @@ function spectrum(samples) {
     energy += power
     weighted += frequency * power
     if (frequency >= 150 && frequency <= 500) bass += power
+    if (frequency >= 5000 && frequency <= 12000) treble += power
   }
-  return { centroid:weighted / energy, band:2 * bass / (8192 * norm) }
+  return { centroid:weighted / energy, band:2 * bass / (8192 * norm), treble:treble / energy }
 }
 
-test('揚琴低中高音區的亮度與餘音、古琴與揚琴的低音泛音', () => {
-  // 同力度、80% 音量，對照 93c2b73 的輸出。數值為該版的頻譜重心與 T40。
-  for (const [midi, originalHz, originalTime] of [[41,158.32,2.17],[60,474.20,2.19],[84,1772.89,2.13],[36]]) {
-    const bank = new Bank(48000)
-    bank.send({type:'volume', value:80})
-    render(bank, 4800)
-    bank.send({type:'strike', key:0, tone:midi === 36 ? 'wood' : 'metal', hz:hz(midi)})
-    const data = render(bank, 48000 * 6)
-    const { centroid, band } = spectrum(data.subarray(960, 5760))
-    if (midi === 36 || midi === 41) assert.ok(band > 2 * (midi === 36 ? .02687 : .02404))
-    if (midi === 36) continue
+function strike(midi, tone = 'metal') {
+  const bank = new Bank(48000)
+  bank.send({type:'volume', value:80})
+  render(bank, 4800)
+  bank.send({type:'strike', key:0, tone, hz:hz(midi)})
+  return render(bank, 48000 * 6)
+}
 
-    // 10 ms RMS 連續十窗低於首秒最高值的 1%。
-    const levels = Array.from({length:600}, (_, n) => {
-      const frame = data.subarray(n * 480, (n + 1) * 480)
-      return Math.sqrt(frame.reduce((sum, x) => sum + x*x, 0) / frame.length)
-    })
-    const threshold = Math.max(...levels.slice(0, 100)) * .01
-    const t40 = levels.findIndex((_, n) => n <= levels.length - 10 &&
-      levels.slice(n, n + 10).every(x => x < threshold)) / 100
-    console.log({midi, centroid, t40})
-    assert.ok(centroid > originalHz * 1.2)
-    assert.ok(t40 > originalTime * 1.5)
+test('古琴與揚琴低音的 150–500 Hz 能量', () => {
+  for (const [midi, tone, baseline] of [[36,'wood',.02687], [41,'metal',.02404]]) {
+    const { band } = spectrum(strike(midi, tone).subarray(960, 5760))
+    assert.ok(band > 2 * baseline, tone + ' 低音能量 ' + band)
   }
+})
+
+test('揚琴隨音區改變泛音比例，起音衰減快於尾音', () => {
+  // 參考 CTIS 三份逐音敲擊的分區量測，改看起音與尾音兩段。
+  // 只看 T40 會把過於持續的起音和自然延長的弱尾音視為同一種包絡。
+  for (const [midi, lo, hi, minDrop, maxDrop] of [
+    [48, 340, 650, 4, 13], [60, 430, 800, 6, 15], [84, 1040, 1350, 11, 24],
+  ]) {
+    const data = strike(midi)
+    const { centroid } = spectrum(data.subarray(960, 5760))
+    assert.ok(centroid >= lo && centroid <= hi, midi + ' 頻譜重心 ' + centroid)
+    const level = (t, duration) => {
+      const x = data.subarray(Math.round(t * 48000), Math.round((t + duration) * 48000))
+      return 10 * Math.log10(x.reduce((sum, v) => sum + v*v, 0) / x.length)
+    }
+    const peak = Math.max(...[0,.01,.02,.03,.04].map(t => level(t, .01)))
+    const drop = peak - level(.5, .03)
+    const tailRate = (level(1, .5) - level(3, .5)) / 2
+    console.log({midi, centroid, drop, tailRate})
+    assert.ok(drop > minDrop && drop < maxDrop, midi + ' 半秒衰減 ' + drop)
+    assert.ok(tailRate > 0 && tailRate < 2 * drop, midi + ' 尾音衰減速率 ' + tailRate)
+    assert.ok(level(3, .5) > peak - 50, midi + ' 尾音過短')
+  }
+})
+
+test('琴竹起音的寬頻能量很快消退，同音弦的拍頻持續到尾音', () => {
+  const low = strike(48)
+  const attack = spectrum(low.subarray(64, 64 + 576)).treble
+  const ring = spectrum(low.subarray(2400, 7200)).treble
+  assert.ok(attack > .0001 && attack > 5 * ring, '5–12 kHz 起音能量 ' + attack + ' 餘音 ' + ring)
+
+  // 以 80 ms Hann 窗投影至基頻。拍頻谷底之後，分音振幅應有局部回升。
+  const high = strike(84), fundamental = hz(84)
+  let lowest = Infinity, rise = 0
+  for (let start = 9600; start < 96000; start += 960) {
+    let x = 0, y = 0
+    for (let i = 0; i < 3840; i++) {
+      const phase = 2 * Math.PI * i
+      const sample = high[start + i] * (.5 - .5 * Math.cos(phase / 3839))
+      x += sample * Math.cos(phase * fundamental / 48000)
+      y += sample * Math.sin(phase * fundamental / 48000)
+    }
+    const amplitude = Math.hypot(x, y)
+    lowest = Math.min(lowest, amplitude)
+    rise = Math.max(rise, amplitude / lowest)
+  }
+  assert.ok(rise > 1.25, '基頻拍頻起伏 ' + rise)
+})
+
+test('揚琴敲擊與止音可跨音訊區塊，延遲起音能在發聲前取消', () => {
+  const event = {type:'strike', key:1, tone:'metal', hz:hz(60), offset:.005}
+  const bank = new Bank(48000)
+  bank.send(event)
+  bank.send({type:'damp', key:1})
+  assert.ok(render(bank, 4800).every(x => x === 0))
+  bank.send(event)
+  const out = new Float32Array(1024)
+  bank.render(out)
+  assert.ok(out.subarray(0, 240 + 64).every(x => x === 0))
+  assert.ok(out.subarray(304).some(x => Math.abs(x) > .1))
+  bank.send({type:'damp', key:1})
+  assert.ok(render(bank, 2400).subarray(-128).every(x => x === 0))
 })

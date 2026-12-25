@@ -1,3 +1,5 @@
+import { Yangqin } from './yangqin.mjs'
+
 // 每個聲部用「走過的週期」索引環形延遲線。回讀恰好一週期前的樣本，
 // 不把週期取整，也不在滑音時瞬間跳到另一個讀頭位置。
 const colours = {
@@ -5,9 +7,6 @@ const colours = {
   bass: [.83, .54, .55, -.40, .30, -.23, .10, -.05],
   wood: [1, .38, .23, .05, .11, .07, .03, .02],
   glass: [1, .09, .08, .04],
-  // 琴竹敲擊的高次泛音交錯相位，讓明亮的起音不會全擠在同一個波峰。
-  metal: [.92, .64, -.34, .38, -.21, .32, .19, -.21, .25, -.12, .14, .09],
-  metalBass: [.79, .69, -.48, .49, -.31, .29, .19, -.21, .25, -.12, .14, .09],
   silk: [1, .27, .18, .13, .04, .06],
 }
 const size = 2048
@@ -32,12 +31,12 @@ class StringVoice {
     this.key = key
     // 以音高決定初始相位，避免大量不同音高同時起音時，第一個波峰對齊。
     this.origin = (hz * .61803398875) % 1
-    const colour = hz < 120 && tone === 'wood' ? 'bass' : hz < 150 && tone === 'metal' ? 'metalBass' : tone
+    const colour = hz < 120 && tone === 'wood' ? 'bass' : tone
     this.wave = waves[colour]
     this.hz = this.target = hz
-    this.gain = this.initial = tone === 'metal' ? .106 : .135
-    this.decay = Math.exp(-1 / ((tone === 'metal' ? .84 : .8) * this.rate))
-    this.attack = 1 / (this.rate * (tone === 'metal' ? .0006 : .002))
+    this.gain = this.initial = .135
+    this.decay = Math.exp(-1 / (.8 * this.rate))
+    this.attack = 1 / (this.rate * .002)
     this.phase = this.read = this.write = 0
     this.wait = Math.round(offset * this.rate)
   }
@@ -121,7 +120,9 @@ export class Bank {
     this.attack = 1 - Math.exp(-1 / (.0015 * rate))
     this.volume = this.target = 1
     this.fade = 1 - Math.exp(-1 / (.004 * rate))
-    this.voices = Array.from({ length: 48 }, () => new StringVoice(rate))
+    this.strings = Array.from({ length: 48 }, () => new StringVoice(rate))
+    this.yangqin = Array.from({ length: 48 }, (_, i) => new Yangqin(rate, i))
+    this.voices = this.strings.slice()
   }
   send(event) {
     if (event.type === 'volume') {
@@ -134,9 +135,13 @@ export class Bank {
       if (event.replace) {
         for (const v of this.voices) if (v.key === event.key) v.damp()
       }
-      let quiet = this.voices[0]
-      for (const v of this.voices) if (v.gain < quiet.gain) quiet = v
-      quiet.start(event)
+      let slot = 0
+      for (let i = 1; i < this.voices.length; i++) {
+        if (this.voices[i].gain < this.voices[slot].gain) slot = i
+      }
+      const pool = event.tone === 'metal' ? this.yangqin : this.strings
+      this.voices[slot] = pool[slot]
+      pool[slot].start(event)
     }
   }
   render(out) {
