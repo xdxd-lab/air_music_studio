@@ -211,9 +211,12 @@ function syncPage() {
 function fullscreenChanged() {
   syncPage()
   checkDisplay()
-  const label = isFull() ? '離開全螢幕' : '全螢幕'
-  $('full').title = label + '（F）'
-  $('full').setAttribute('aria-label', label)
+  const button = $('full')
+  const active = isFull()
+  const label = active ? '離開全螢幕' : '進入全螢幕'
+  button.classList.toggle('fullscreen', active)
+  button.title = label + '（F）'
+  button.setAttribute('aria-label', label)
 }
 // 在另一台螢幕使用滑鼠時，仍讓可見的全螢幕頁接收新的面板觸控。
 addEventListener('blur', () => {
@@ -223,7 +226,7 @@ addEventListener('blur', () => {
 addEventListener('focus', focus)
 document.addEventListener('visibilitychange', syncPage)
 addEventListener('pagehide', () => { pageHidden = true; syncPage() })
-addEventListener('pageshow', () => { pageHidden = false; syncPage() })
+addEventListener('pageshow', () => { pageHidden = false; fullscreenChanged() })
 for (const event of ['fullscreenchange', 'webkitfullscreenchange']) {
   document.addEventListener(event, fullscreenChanged)
 }

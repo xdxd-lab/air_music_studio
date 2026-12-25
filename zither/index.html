@@ -28,7 +28,12 @@
         <output id="volume" aria-label="音量"></output>
         <button id="louder" aria-label="提高音量">＋</button>
       </div>
-      <button id="full" title="全螢幕（F）" aria-label="全螢幕"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+      <button id="full" title="進入全螢幕（F）" aria-label="進入全螢幕">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path class="expand" d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/>
+          <path class="collapse" d="M3 9h6V3M15 3v6h6M21 15h-6v6M9 21v-6H3"/>
+        </svg>
+      </button>
       <button id="mute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/></svg>止音</button>
     </div>
   </header>
