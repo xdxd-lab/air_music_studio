@@ -325,7 +325,8 @@ $('start').onclick = start
 addEventListener('keydown', e => {
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
   if (!ready && e.key === 'Enter') start()
-  if (ready && e.key.toLowerCase() === 'f') full()
+  // 部分瀏覽器會把 Esc 交給頁面處理。已自行退出時不再切換。
+  if (ready && (e.key.toLowerCase() === 'f' || (e.key === 'Escape' && isFull()))) full()
   if (ready && e.code === 'Space' && e.target.tagName !== 'BUTTON') action($('mute'))
   if (ready && board.name === 'qin' && /^[1-7]$/.test(e.key)) board.strike(Number(e.key) - 1)
 })
