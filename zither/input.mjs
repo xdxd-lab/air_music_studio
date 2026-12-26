@@ -1,6 +1,25 @@
+// bounds 是全域座標。Safari 的 screenX 也是，screenY 卻從視窗所在的螢幕頂端算起。
+// 依數值判斷，不看瀏覽器名稱：'global' 全域、'panel' 從觸控螢幕算起、'other' 視窗在別台螢幕。
+function screenOrigin(w, bounds) {
+  const s = w.screen
+  if ('getScreenDetails' in w || 'mozInnerScreenY' in w || s?.availTop === undefined) return 'global'
+  // 分螢幕計算時，availTop 只可能落在該螢幕扣除選單列與 Dock 的範圍。
+  if (s.availTop < -1 || s.availTop > s.height - s.availHeight + 1) return 'global'
+  const inset = s.availLeft - bounds[0]
+  const same = Math.abs(s.width - bounds[2]) <= 1 && Math.abs(s.height - bounds[3]) <= 1 &&
+    inset >= -1 && inset <= s.width - s.availWidth + 1
+  return same ? 'panel' : 'other'
+}
+
+// 視窗在別台螢幕而無從換算時的座標。用有限負數，後續的比較與排序都能照常處理。
+const elsewhere = -1e5
+
 export function viewport(touch, w, bounds, full) {
   if (!bounds || full) return { x: touch.x * w.innerWidth, y: touch.y * w.innerHeight }
-  const [left, top, width, height] = bounds
+  const origin = screenOrigin(w, bounds)
+  if (origin === 'other') return { x: elsewhere, y: elsewhere }
+  const [left, , width, height] = bounds
+  const top = origin === 'panel' ? 0 : bounds[1]
   return {
     x: left + width * touch.x - w.screenX - (w.outerWidth - w.innerWidth) / 2,
     y: top + height * touch.y - w.screenY - (w.outerHeight - w.innerHeight),
@@ -61,7 +80,12 @@ export class Input {
       if (t.phase !== 'began' && !before.has(id)) continue
       if (t.phase !== 'ended' && t.phase !== 'cancelled') now.add(id)
       if (t.phase !== 'stationary' && !(t.phase === 'began' && before.has(id))) {
-        events.push([id, t.phase, project(t, this.bounds)])
+        const point = project(t, this.bounds)
+        // 按住時視窗被搬到別台螢幕：取消觸點，避免從原位一路掃到邊緣。
+        if (t.phase !== 'began' && point.x === elsewhere) {
+          now.delete(id)
+          events.push([id, 'cancelled'])
+        } else events.push([id, t.phase, point])
       }
     }
     for (const id of before) {
@@ -94,6 +118,13 @@ export class Input {
 
 export function offscreen({ x, y }, w) {
   return !(x >= 0 && y >= 0 && x < w.innerWidth && y < w.innerHeight)
+}
+
+// 整片面板都碰不到網頁。
+export function misplaced(w, bounds) {
+  const a = viewport({ x:0, y:0 }, w, bounds)
+  const b = viewport({ x:1, y:1 }, w, bounds)
+  return a.x >= w.innerWidth || a.y >= w.innerHeight || b.x <= 0 || b.y <= 0
 }
 
 // 系統單指 tap 在放開時才於起點合成 click。兩條事件路徑可能先後顛倒，

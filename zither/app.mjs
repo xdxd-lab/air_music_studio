@@ -1,5 +1,5 @@
 import { Board, note, hui, huiX, nearestHui, bridge, span, pluckAt, courses } from './board.mjs'
-import { Input, viewport, ButtonClicks, offscreen, GesturePause } from './input.mjs'
+import { Input, viewport, ButtonClicks, offscreen, misplaced, GesturePause } from './input.mjs'
 
 const $ = id => document.getElementById(id)
 const stage = $('stage')
@@ -172,9 +172,11 @@ function dispatch(id, phase, point) {
   const r = field.getBoundingClientRect()
   if (phase === 'began') {
     if (offscreen(point, window)) {
-      warn('觸點在視窗外，請將視窗移至觸控螢幕並按 F 全螢幕')
+      // 搬動視窗沒有事件可聽，落指時重查。
+      if (!checkDisplay()) warn('觸點在視窗外，請將視窗移至觸控螢幕並按 F 全螢幕')
       return
     }
+    if ($('notice').textContent === mismatch) warn('')
     const button = document.elementFromPoint(x, y)?.closest('button')
     if (button) {
       // 進入全螢幕需要瀏覽器認可的操作。退出可直接使用 MTK，並配對舊伺服器合成的點擊。
@@ -230,13 +232,11 @@ addEventListener('pageshow', () => { pageHidden = false; fullscreenChanged() })
 for (const event of ['fullscreenchange', 'webkitfullscreenchange']) {
   document.addEventListener(event, fullscreenChanged)
 }
+const mismatch = '視窗與觸控螢幕位置不符，請移至觸控螢幕並按 F 全螢幕'
 function checkDisplay() {
-  const bounds = input.bounds
-  if (isFull() || !bounds) return warn('')
-  const a = viewport({x:0,y:0}, window, bounds)
-  const b = viewport({x:1,y:1}, window, bounds)
-  const mismatch = a.x >= innerWidth || a.y >= innerHeight || b.x <= 0 || b.y <= 0
-  warn(mismatch ? '視窗與觸控螢幕位置不符，請移至觸控螢幕並按 F 全螢幕' : '')
+  const wrong = !isFull() && !!input.bounds && misplaced(window, input.bounds)
+  warn(wrong ? mismatch : '')
+  return wrong
 }
 addEventListener('resize', () => { input.reset(); checkDisplay() })
 
