@@ -11,8 +11,8 @@ A browser-based gesture-controlled music studio with local hand tracking and exp
 - 桌面本機：在 repo 根目錄執行 `python -m http.server 8000`，瀏覽 http://localhost:8000/。
 - 正式網站：[GitHub Pages](https://xdxd-lab.github.io/air_music_studio/)（v0.4.5）。由 `main` 根目錄自動部署。
 
-## 觸控樂器「弦上」v0
-[zither/](zither/README.md) 是另一個獨立的網頁樂器，以手指在螢幕上演奏古琴、揚琴與瑟，不使用相機。滑鼠即可試聽。在 Mac 外接觸控螢幕上多指演奏，須搭配 [MultiTouchKit](https://github.com/xdxd-lab/multi_touch_kit)。設備需求與開啟方式見[說明](zither/README.md#需要什麼設備)。
+## 觸控樂器「弦上」v0.1
+[zither/](zither/README.md) 是另一個獨立的網頁樂器，以手指在螢幕上演奏古琴、揚琴與瑟，不使用相機。滑鼠即可試聽。在 Mac 外接觸控螢幕上多指演奏，須搭配 [MultiTouchKit](https://github.com/xdxd-lab/multi_touch_kit)。設備需求與開啟方式見[說明](zither/README.md#需要什麼設備)。v0.1 修正 Safari 視窗模式的觸點位置，實機尚未驗證。
 
 ## 目前入口的使用方式
 - 預設關閉鏡像、顯示關節編號、兩個全域解除限制開關均開啟。
