@@ -3,7 +3,7 @@
 ## Zither v0.1 — 2026-12-26
 - Fix touch positions in windowed Safari when the touchscreen is not at the top of the desktop. Touches previously landed outside the page.
 - Stay silent and ask to move the window when it is on another display. In Safari, moving the window away during a touch cancels that touch.
-- Covered by automated tests only. Not yet verified on a physical touchscreen.
+- Verified on a physical touchscreen with Safari 27.2 on macOS 27.2 (2026-12-26). The hint for a window on another display was not observed and remains unconfirmed.
 
 ## Zither v0 — 2026-12-26
 - Add a separate touch instrument in `zither/` with guqin, yangqin and se. It is versioned independently from Air-Music Studio and does not use the camera or microphone.
